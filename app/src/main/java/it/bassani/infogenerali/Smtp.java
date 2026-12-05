@@ -46,7 +46,10 @@ final class Smtp {
             try {
                 cmd(b64(pass), 235);
             } catch (IOException e) {
-                throw new IOException("Accesso Gmail rifiutato: controlla indirizzo e password per le app.");
+                String r = String.valueOf(e.getMessage());
+                if (r.contains("534")) throw new IOException("Gmail vuole una PASSWORD PER LE APP (16 lettere), non la password normale.");
+                if (r.contains("535")) throw new IOException("Password per le app non accettata: generane una nuova e incollala (" + user + ").");
+                throw new IOException("Accesso Gmail rifiutato: " + r);
             }
             cmd("MAIL FROM:<" + user + ">", 250);
             cmd("RCPT TO:<" + to + ">", 250);
