@@ -22,6 +22,7 @@ public class SettingsActivity extends Activity {
     static final String PREFS = "cfg", K_USER = "user", K_PASS = "pass", K_TO = "to";
     static final String DEFAULT_USER = "4045058@gmail.com";
     static final String DEFAULT_TO = "4045058+info@gmail.com";
+    static final String ARCHIVE_URL = "https://claude.ai/artifact/TZAdRxuPDKqpZ7P5TSdeEn";
 
     private EditText user, pass, to;
 
@@ -35,6 +36,19 @@ public class SettingsActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         col.setPadding(pad, pad, pad, pad);
+
+        Button open = new Button(this);
+        open.setText("Apri archivio Info generali");
+        open.setOnClickListener(v -> {
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(ARCHIVE_URL)));
+            } catch (Exception e) {
+                Toast.makeText(this, "Impossibile aprire il link", Toast.LENGTH_LONG).show();
+            }
+        });
+        col.addView(open);
+        col.addView(label(" "));
 
         col.addView(label("Questa app aggiunge l'icona \"Info generali\" al menu Condividi. "
                 + "Toccandola, il contenuto (link, testo, foto, PDF) viene inviato subito per email "
