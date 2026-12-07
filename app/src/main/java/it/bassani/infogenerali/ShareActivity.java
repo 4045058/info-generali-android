@@ -1,6 +1,10 @@
 package it.bassani.infogenerali;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -43,22 +47,50 @@ public class ShareActivity extends Activity {
 
         final Intent intent = getIntent();
         final Context app = getApplicationContext();
-        Toast.makeText(app, "Invio a Info generali…", Toast.LENGTH_SHORT).show();
-        finish(); // nessuna schermata: si torna subito all'app di partenza
 
+        // Piccola finestra con la nota facoltativa, poi invio
+        final EditText note = new EditText(this);
+        note.setHint("Nota facoltativa: paese, prodotto, ente, commento…");
+        note.setMinLines(2);
+        note.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(note);
+        String preview = str(intent.getStringExtra(Intent.EXTRA_TEXT));
+        if (preview.isEmpty()) preview = "(file allegato)";
+        if (preview.length() > 120) preview = preview.substring(0, 120) + "…";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("Invia a Info generali")
+                .setMessage(preview)
+                .setView(box)
+                .setPositiveButton("Invia", (d, w) -> send(app, intent, user, pass, to, note.getText().toString().trim()))
+                .setNegativeButton("Annulla", (d, w) -> finish())
+                .setOnCancelListener(d -> finish())
+                .show();
+        note.requestFocus();
+    }
+
+    private void send(Context app, Intent intent, String user, String pass, String to, String nota) {
+        Toast.makeText(app, "Invio a Info generali…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             String msg;
             try {
                 String text = str(intent.getStringExtra(Intent.EXTRA_TEXT));
                 String sub = str(intent.getStringExtra(Intent.EXTRA_SUBJECT));
                 List<Smtp.Attachment> atts = readAttachments(app, intent);
+                runOnUiThread(this::finish); // file letti: si torna all'app di partenza
                 String stamp = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ITALY).format(new Date());
                 String subject = "Info" + (sub.isEmpty() ? "" : " – " + sub);
                 if (sub.isEmpty() && !text.isEmpty()) {
                     String first = text.split("\n")[0].trim();
                     subject = "Info – " + (first.length() > 70 ? first.substring(0, 70) + "…" : first);
                 }
-                String body = (text.isEmpty() ? "(contenuto in allegato)" : text)
+                if (!nota.isEmpty()) {
+                    subject = "Info – " + (nota.length() > 70 ? nota.substring(0, 70) + "…" : nota);
+                }
+                String body = (nota.isEmpty() ? "" : "Nota di Carlo: " + nota + "\n\n")
+                        + (text.isEmpty() ? "(contenuto in allegato)" : text)
                         + "\n\n— Inviato da Info generali (Android), " + stamp;
                 Smtp.send(user, pass, to, subject, body, atts);
                 msg = "Inviato a Info generali ✓" + (atts.isEmpty() ? "" : " (" + atts.size() + " allegati)");
@@ -66,7 +98,10 @@ public class ShareActivity extends Activity {
                 msg = "Invio non riuscito: " + e.getMessage();
             }
             final String m = msg;
-            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app, m, Toast.LENGTH_LONG).show());
+            new Handler(Looper.getMainLooper()).post(() -> {
+                Toast.makeText(app, m, Toast.LENGTH_LONG).show();
+                if (!isFinishing()) finish();
+            });
         }).start();
     }
 
